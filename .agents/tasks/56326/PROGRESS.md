@@ -1,0 +1,39 @@
+# LT-56326 — ход реализации
+
+## 08.12.2026
+
+Ветка `hotfix/yandex-pay-promo-sku` от свежего `origin/master` (f02a66593). Не закоммичено.
+
+**Сделано**
+
+- `PaymentProcessor::YandexPay::PromoProductId` (`app/services/payment_processor/yandex_pay/promo_product_id.rb`) выбирает SKU или `nil` по блоку `cashback_promo` в порядке из спеки:
+  1. `enabled`;
+  2. `partner_ids` и `real_partner`;
+  3. категория (сертификат не тур);
+  4. полнота блока;
+  5. город только у тура;
+  6. `end_date` в диапазоне.
+- В `PaymentProcessor::YandexPay` добавлены константа `PRODUCT_ID_DATA_KEY = :yandex_product_id` и приватный `product_id`: значение из `payment.data` или номер платежа. Его берут корзины `pay_links`, частичного `capture` и частичного `refund`.
+- `pay_links` до запроса вызывает `remember_product_id!`. Если `productId` уже сохранён в платеже, ничего не меняется. Иначе метод сохраняет SKU или номер платежа.
+- Спек `spec/apis/payment_processor/yandex_pay_spec.rb`:
+  - матрица условий через `pay_links` (VCR `pay_links`) и отправленные `pay_links_params`;
+  - Сплит со своим эквайрингом;
+  - частичные `capture_params` и `refund_params`.
+
+  Конфиг акции задаётся через `config_dev` эквайринга.
+
+**Проверки**
+
+- `bundle exec rspec`, 93 примера, зелёные: `spec/apis/payment_processor/yandex_pay_spec.rb`, `spec/services/payment/payment_form_builder/yandex_pay_spec.rb`, `spec/controllers/yandex_pay_notifications_controller_spec.rb`, `spec/workers/yandex_split_cooling_checker_worker_spec.rb`, `spec/services/payment_processor/yandex_pay`. Спек процессора прогнан на нескольких сидах.
+- В этом наборе нет `spec/services/payment_methods/builders/yandex_builder_spec.rb`: на `master` его нет, он есть только в `develop`.
+- `rubocop` по изменённым файлам: осталось одно замечание в спеке (`allow_any_instance_of` в строке 13), оно было до задачи.
+
+**Заметки по тестам**
+
+- Эквайринг из `let_it_be(:shop_id)` нужно делать `reload` перед слиянием `config_dev`. Иначе в памяти остаётся конфиг прошлого примера, и в JSON получаются дубли ключей (строковый и символьный `cashback_promo`).
+- Для Сплита в спеке нужны `PaymentType` `yandex_split` и `ShopId` `:yandex_split` с тем же банком. Фабрика иначе создаёт банк с уже занятым кодом.
+
+## Rejected / changed
+
+- **Сохранение `productId` без коллбэков.** Пишу через `payment.update_column(:data, …)`, а не `update!`. after_commit платежа (`InsuranceUploader`, `try_update_agreement`) для технической метки запускать незачем, а валидации на сохранённый платёж не влияют.
+- **Sentry ловит любое исключение выбора SKU.** В спеке сказано про ошибки разбора конфига. Ловлю `StandardError` во всём выборе SKU, включая данные заказа: ни одна ошибка выбора не должна ломать создание ссылки. Отправляется номер платежа, ошибка уходит в Sentry с `order_id`.
