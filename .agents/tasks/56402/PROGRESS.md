@@ -11,17 +11,18 @@
 - Модели `DynamicBooking` и `DynamicBookingComponent`, фабрики, черновые переводы в `ru.yml` (`activerecord.models`,
   `activerecord.attributes`, `admin.dynamic_booking_sync`).
 - `DynamicBookings::Parser` (ответ v2 в атрибуты строк), `DynamicBookings::Sync` (проверка заказа, запрос `BookingInfoV2`,
-  апсерт в одной транзакции, повтор при `RecordNotUnique`, `Sync.syncable?`), `DynamicBookingSyncWorker`.
+  апсерт в одной транзакции, `Sync.syncable?`), `DynamicBookingSyncWorker`.
 - Хук в `Order`: константа `DYNAMIC_BOOKING_SYNC_STATES`, `after_update` запоминает смену `state` в целевое состояние,
   `after_update_commit` ставит воркер, ошибка постановки идёт в Sentry (по образцу снимка поставщика LT-54873).
 - Админка: в панели «Копоненты динамики» время последней синхронизации и кнопка «синхронизировать с динамикой»
   (`member_action :sync_dynamic_booking`). Проверена временным request-спеком (страница 200, кнопка и тексты, POST ставит
   воркер, заказ с числовым номером получает отказ); спек удалён по правилу проекта.
 - Термин «Dynamic Booking» добавлен в `CONTEXT.md`.
-- Спеки: `spec/services/dynamic_bookings/sync_spec.rb` (27), `spec/models/order_dynamic_booking_sync_spec.rb` (22),
-  `spec/workers/dynamic_booking_sync_worker_spec.rb` (4), фикстура `spec/fixtures/dynamic_bookings/booking_info_v2_fresh.json`
+- Спеки: `spec/services/dynamic_bookings/sync_spec.rb` (26), `spec/models/order_dynamic_booking_sync_spec.rb` (22),
+  `spec/workers/dynamic_booking_sync_worker_spec.rb` (3), `spec/workers/order_status_checker_spec.rb` (1), пример в
+  `spec/workers/stale_orders_closer_spec.rb`, фикстура `spec/fixtures/dynamic_bookings/booking_info_v2_fresh.json`
   (по ответу прода для `E2TKSTT` без персональных данных). Вместе с `spec/models/order_spec.rb`, `order_suppliers_spec` и
-  `order_supplier_snapshot_worker_spec`: 226 примеров, 0 падений. Rubocop по новым файлам чистый; замечания в
+  `order_supplier_snapshot_worker_spec`: 236 примеров, 0 падений; 39 смежных спеков по заказам динамики вместе с новыми: 1119 примеров, 0 падений. Rubocop по новым файлам чистый; замечания в
   `order.rb` и `admin/orders.rb` относятся к старому коду.
 
 ## Rejected / changed
@@ -66,5 +67,6 @@
 
 ## Состояние
 
-Реализовано, сфокусированные спеки зелёные, ревью-исправления внесены. Остаётся финальный проход нативного ревью по итоговой
-голове и push/PR.
+Реализовано, сфокусированные спеки зелёные, ревью-исправления внесены. Review gate на `b4231c265`: PASS (нативный проход без блокирующих
+находок, companion по дельте PASS). Принятый компромисс companion: вызов `enqueue_dynamic_booking_sync` стоит после остальных
+побочных эффектов `got_back`; если они упадут, синк не поставится, как и остальные эффекты. Остаётся push/PR.
