@@ -84,6 +84,10 @@ _Avoid_: Partner article, WL agreement, Custom agreement
 A Client's purchase of a Package; Payments and Receipts attach to it.
 _Avoid_: Booking
 
+**Dynamic Booking**:
+The booking that the Dynamics service holds for an Order of a dynamic Operator, identified by the booking number in `operator_booking_id`. Its composition (orders at suppliers and their services, with statuses, prices, and rates) is mirrored into `DynamicBooking` and `DynamicBookingComponent` when the Order changes state. Here "booking" is the Dynamics service's own term, not a synonym of Order or Package.
+_Avoid_: Order, Package
+
 **Payment**:
 A movement of the Client's money on an Order through a payment gateway: authorization, capture, and refund.
 _Avoid_: Transaction

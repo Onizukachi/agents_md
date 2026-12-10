@@ -1,0 +1,47 @@
+# LT-56402: синк бронирований динамики — прогресс
+
+Ветка: `feature/LT-56402-dynamic-booking-sync` (от `origin/develop` d9dc4b84a). Задача в Tracker переведена в «В работе».
+
+## Сделано
+
+- Миграции `20261210070256_create_dynamic_bookings` и `20261210070304_create_dynamic_booking_components` (сгенерированы
+  `rails generate migration`, версии уникальны; внешний ключ компонентов на бронь). `db/schema.rb` восстановлен из git и
+  дополнен вручную в старом формате (две таблицы, внешний ключ, версия `2026_12_10_070304`). Миграции применены в dev-БД,
+  тестовая БД пересоздана (`db:drop db:create db:schema:load`).
+- Модели `DynamicBooking` и `DynamicBookingComponent`, фабрики, черновые переводы в `ru.yml` (`activerecord.models`,
+  `activerecord.attributes`, `admin.dynamic_booking_sync`).
+- `DynamicBookings::Parser` (ответ v2 в атрибуты строк), `DynamicBookings::Sync` (проверка заказа, запрос `BookingInfoV2`,
+  апсерт в одной транзакции, повтор при `RecordNotUnique`, `Sync.syncable?`), `DynamicBookingSyncWorker`.
+- Хук в `Order`: константа `DYNAMIC_BOOKING_SYNC_STATES`, `after_update` запоминает смену `state` в целевое состояние,
+  `after_update_commit` ставит воркер, ошибка постановки идёт в Sentry (по образцу снимка поставщика LT-54873).
+- Админка: в панели «Копоненты динамики» время последней синхронизации и кнопка «синхронизировать с динамикой»
+  (`member_action :sync_dynamic_booking`). Проверена временным request-спеком (страница 200, кнопка и тексты, POST ставит
+  воркер, заказ с числовым номером получает отказ); спек удалён по правилу проекта.
+- Термин «Dynamic Booking» добавлен в `CONTEXT.md`.
+- Спеки: `spec/services/dynamic_bookings/sync_spec.rb` (27), `spec/models/order_dynamic_booking_sync_spec.rb` (22),
+  `spec/workers/dynamic_booking_sync_worker_spec.rb` (4), фикстура `spec/fixtures/dynamic_bookings/booking_info_v2_fresh.json`
+  (по ответу прода для `E2TKSTT` без персональных данных). Вместе с `spec/models/order_spec.rb`, `order_suppliers_spec` и
+  `order_supplier_snapshot_worker_spec`: 226 примеров, 0 падений. Rubocop по новым файлам чистый; замечания в
+  `order.rb` и `admin/orders.rb` относятся к старому коду.
+
+## Rejected / changed
+
+Решения, отличающиеся от `SPEC.md`:
+
+- `bundle_id` хранит короткий `bundle.id` (например `208285`), а не длинную строку `bundle.bundle_id` из ответа: та составная
+  и может быть длиннее колонки `string`.
+- Сумма без валюты становится NULL у всех денежных полей (не только у `initial_supply_price_without_commission`): в ответе
+  недоступная цена приходит как сумма 0 с пустой валютой.
+- `supplier_id` компонента берётся из узла заказа, а при его отсутствии из `component.supplier_id` (в данных прода они
+  совпадали).
+- Услуга без `id` в таблицу не попадает: ключ строки — `service_id`.
+- Воркер наследует `ApplicationWorker` (как `DynamicPackagesReportWorker`): на стендах он выполняется сразу, а не через
+  очередь. Поэтому действие кнопки перехватывает исключение, шлёт его в Sentry и показывает менеджеру текст ошибки вместо
+  страницы 500.
+- Фикстуры перебронированной брони, трансферов, заказа с несколькими услугами и частичного отказа собраны в спеке
+  по структуре контракта и срезу путей (реальных полных ответов для них нет); реальной по форме только свежая бронь.
+
+## Состояние
+
+Реализовано, сфокусированные спеки зелёные. Не сделано по правилам `implement`: коммит, push, PR, review gate, полный
+локальный прогон. Изменения в `agents_md` (`SPEC.md`, `PROGRESS.md`, `CONTEXT.md`) не закоммичены.
