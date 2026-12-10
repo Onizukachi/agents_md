@@ -46,8 +46,8 @@
   заказа `orders/summary`, данные смотрим в отдельном ресурсе `DynamicBooking` («Бухгалтерия», права
   `admin_operator_operations`). Кнопка делается сразу и в `summary`, и на странице брони. Действие `sync_dynamic_booking`
   одно, возвращает на страницу вызова (`redirect_back`). Кнопка на странице брони скрыта для заменённой брони
-  (`DynamicBooking#syncable?`): синк идёт по номеру брони заказа. Пользователь с ролью только `admin_operator_operations`
-  увидит кнопку, но действие проверяется ролью заказа (`sync_dynamic_booking` по умолчанию).
+  (`DynamicBooking#syncable?`): синк идёт по номеру брони заказа. Кнопки видны только при праве `admin_orders.sync_dynamic_booking`
+  (его же проверяет `role_required` на POST), иначе нажатие вело бы к отказу.
 
 ## Ревью (review gate)
 
