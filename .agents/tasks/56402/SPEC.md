@@ -150,7 +150,7 @@
 - `synced_at` datetime NOT NULL, `created_at`, `updated_at`.
 
 `dynamic_booking_components` (одна строка на услугу)
-- `dynamic_booking_id` bigint NOT NULL (внешний ключ), `service_id` bigint NOT NULL; уникальный индекс по паре;
+- `dynamic_booking_id` bigint NOT NULL (без внешнего ключа: в проекте их не используют), `service_id` bigint NOT NULL; уникальный индекс по паре;
 - `placement` string (`bundle` или `standalone`), `bundle_id` string, `bundle_status` string;
 - `order_node_id` string (uuid узла заказа);
 - `order_type` string (`ORDER_TYPE_*`), `component_type` string (`COMPONENT_TYPE_*`);
